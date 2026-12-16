@@ -8,9 +8,13 @@ class PIISanitizer {
      * Masks an email address: e.g. "jeevicyber28@gmail.com" -> "j***8@gmail.com"
      */
     static maskEmail(email) {
-        if (!email || typeof email !== "string" || !email.includes("@")) return "masked@domain.com";
+        if (!email || typeof email !== "string") return "masked@domain.com";
+        const clean = email.trim();
+        const atIndex = clean.indexOf("@");
+        if (atIndex <= 0 || atIndex === clean.length - 1) return "masked@domain.com";
 
-        const [user, domain] = email.split("@");
+        const user = clean.slice(0, atIndex);
+        const domain = clean.slice(atIndex + 1);
         if (user.length <= 2) {
             return `${user[0]}*@${domain}`;
         }
@@ -37,7 +41,9 @@ class PIISanitizer {
      */
     static maskName(name) {
         if (!name || typeof name !== "string") return "Anonymous";
-        const words = name.trim().split(/\s+/);
+        const clean = name.trim();
+        if (!clean) return "Anonymous";
+        const words = clean.split(/\s+/);
         return words
             .map((w) => {
                 if (w.length <= 2) return w;

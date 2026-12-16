@@ -22,8 +22,11 @@ function verifySessionToken(token) {
         .update(`${headerB64}.${payloadB64}`)
         .digest("base64url");
 
-    // Timing-safe comparison to prevent side-channel timing attacks
-    if (!crypto.timingSafeEqual(Buffer.from(signatureB64), Buffer.from(expectedSig))) {
+    const sigBuf = Buffer.from(signatureB64);
+    const expBuf = Buffer.from(expectedSig);
+
+    // Timing-safe comparison requires equal byte lengths to avoid RangeError on malformed tokens
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
         return null;
     }
 
@@ -66,7 +69,7 @@ function requireAuth(req, res, next) {
     }
 
     const claims = verifySessionToken(token);
-    if (!claims) {
+    if (!claims || !claims.userId) {
         return res.status(401).json({
             success: false,
             error: "Invalid or expired session token",
@@ -78,7 +81,7 @@ function requireAuth(req, res, next) {
     // Bind trusted session context to the request object
     req.user = {
         userId: claims.userId,
-        email: claims.email.toLowerCase(),
+        email: typeof claims.email === "string" ? claims.email.toLowerCase() : "",
         role: claims.role || "USER"
     };
 
