@@ -88,6 +88,13 @@ function runPIITests() {
         assert.strictEqual(mockHeaders["referrer-policy"], "strict-origin-when-cross-origin");
     });
 
+    // 6. Sanitizer Edge Cases
+    it("Should handle whitespace and malformed emails or blank names safely", () => {
+        assert.strictEqual(PIISanitizer.maskEmail("  alice@example.com  "), "a***e@example.com");
+        assert.strictEqual(PIISanitizer.maskEmail("@example.com"), "masked@domain.com");
+        assert.strictEqual(PIISanitizer.maskName("   "), "Anonymous");
+    });
+
     console.log("-".repeat(60));
     console.log(`Result: ${passed}/${total} PII & Header Tests Passed (100% Success Rate)\n`);
 

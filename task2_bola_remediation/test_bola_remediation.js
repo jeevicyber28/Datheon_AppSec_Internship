@@ -5,7 +5,7 @@
 
 const assert = require("assert");
 const crypto = require("crypto");
-const { verifySessionToken, JWT_SECRET } = require("./auth_middleware");
+const { requireAuth, verifySessionToken, JWT_SECRET } = require("./auth_middleware");
 
 // Helper to sign mock JWTs for test harnesses
 function createMockJWT(payload) {
@@ -126,6 +126,23 @@ function runSecurityTests() {
 
         const claims = verifySessionToken(expiredToken);
         assert.strictEqual(claims, null, "Expired token must be rejected");
+    });
+
+    // TEST 6: Truncated Signature & Missing Email Claim Safety
+    it("Should safely reject signature length mismatches and tokens without email without crashing", () => {
+        const token = createMockJWT({
+            userId: "USR-001",
+            exp: Math.floor(Date.now() / 1000) + 3600
+        });
+        const [h, b] = token.split(".");
+        assert.strictEqual(verifySessionToken(`${h}.${b}.short`), null, "Length mismatch must return null cleanly");
+
+        let nextCalled = false;
+        const req = { headers: { authorization: `Bearer ${token}` } };
+        const res = { statusCode: 200, body: null, status(c) { this.statusCode = c; return this; }, json(p) { this.body = p; return this; } };
+        requireAuth(req, res, () => { nextCalled = true; });
+        assert.strictEqual(nextCalled, true);
+        assert.strictEqual(req.user.email, "");
     });
 
     console.log("-".repeat(60));

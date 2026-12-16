@@ -80,6 +80,19 @@ function runSessionTests() {
         assert.strictEqual(blocked.allowed, false, "Request 6 must be blocked");
         assert.strictEqual(blocked.remaining, 0);
         assert.ok(blocked.resetSeconds > 0, "Reset seconds must be positive");
+
+        const customLimiter = new SlidingWindowRateLimiter(120, 3);
+        assert.strictEqual(customLimiter.check("10.0.0.1").resetSeconds, 120, "resetSeconds must honor custom windowSeconds");
+    });
+
+    // 6. Malformed Percent-Encoded Cookies & Forwarded IP Parsing
+    it("Should safely handle malformed percent-encoding in cookies and X-Forwarded-For chains", () => {
+        const parsed = parseCookies("session_token=%E0%A4%A; valid=ok");
+        assert.strictEqual(parsed.valid, "ok");
+        assert.strictEqual(parsed.session_token, "%E0%A4%A");
+
+        const clientIp = SlidingWindowRateLimiter.extractClientIp({ headers: { "x-forwarded-for": "203.0.113.5, 10.0.0.1" } });
+        assert.strictEqual(clientIp, "203.0.113.5");
     });
 
     console.log("-".repeat(60));
