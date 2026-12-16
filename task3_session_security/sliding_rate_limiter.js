@@ -9,6 +9,7 @@ class SlidingWindowRateLimiter {
      * @param {number} maxRequests - Max requests permitted per window
      */
     constructor(windowSeconds = 60, maxRequests = 10) {
+        this.windowSeconds = windowSeconds;
         this.windowMs = windowSeconds * 1000;
         this.maxRequests = maxRequests;
         this.hits = new Map(); // Key: IP or Identifier, Value: Array of timestamps
@@ -46,8 +47,20 @@ class SlidingWindowRateLimiter {
             allowed: true,
             currentCount: timestamps.length,
             remaining: this.maxRequests - timestamps.length,
-            resetSeconds: Math.ceil(this.windowSeconds || 60)
+            resetSeconds: Math.max(1, Math.ceil(this.windowSeconds))
         };
+    }
+
+    static extractClientIp(req) {
+        if (req.ip) return req.ip;
+        const forwarded = req.headers && req.headers["x-forwarded-for"];
+        if (Array.isArray(forwarded) && forwarded.length > 0) {
+            return String(forwarded[0]).split(",")[0].trim() || "127.0.0.1";
+        }
+        if (typeof forwarded === "string" && forwarded.trim()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return (req.socket && req.socket.remoteAddress) || "127.0.0.1";
     }
 
     /**
@@ -55,7 +68,7 @@ class SlidingWindowRateLimiter {
      */
     middleware() {
         return (req, res, next) => {
-            const clientIp = req.ip || req.headers["x-forwarded-for"] || req.socket.remoteAddress || "127.0.0.1";
+            const clientIp = SlidingWindowRateLimiter.extractClientIp(req);
             const result = this.check(clientIp);
 
             // Standard RFC Rate Limit Headers

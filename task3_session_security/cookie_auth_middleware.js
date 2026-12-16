@@ -30,11 +30,16 @@ function buildSecureCookieHeader(tokenName, tokenValue, maxAgeSeconds = ACCESS_T
  */
 function parseCookies(cookieHeader) {
     const cookies = {};
-    if (!cookieHeader) return cookies;
+    if (!cookieHeader || typeof cookieHeader !== "string") return cookies;
     cookieHeader.split(";").forEach((pair) => {
         const [key, ...val] = pair.trim().split("=");
         if (key) {
-            cookies[key] = decodeURIComponent(val.join("="));
+            const rawValue = val.join("=");
+            try {
+                cookies[key] = decodeURIComponent(rawValue);
+            } catch {
+                cookies[key] = rawValue;
+            }
         }
     });
     return cookies;
