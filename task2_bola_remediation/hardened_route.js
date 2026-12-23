@@ -12,13 +12,22 @@ function setupHardenedRoute(app, mockDatabase) {
      * @access Protected (Requires Authenticated Session + Ownership Binding)
      */
     app.get("/api/v1/hardened/applications/:appId", requireAuth, async (req, res) => {
-        const { appId } = req.params;
-        const callerEmail = req.user.email;
+        const appId = typeof req.params.appId === "string" ? req.params.appId.trim() : "";
+        const callerEmail = typeof req.user.email === "string" ? req.user.email.toLowerCase() : "";
         const callerRole = req.user.role;
+
+        if (!appId) {
+            return res.status(400).json({
+                success: false,
+                error: "Invalid application ID",
+                code: "ERR_BAD_REQUEST"
+            });
+        }
 
         // DEFENSIVE STEP 1: Query database enforcing Dual-Filter Constraint.
         // The record MUST match both the requested ID AND the caller's verified email.
         const candidateRecord = mockDatabase.find((item) => {
+            if (!item || typeof item.applicationId !== "string") return false;
             const idMatches = item.applicationId.toUpperCase() === appId.toUpperCase();
             if (!idMatches) return false;
 
@@ -26,7 +35,7 @@ function setupHardenedRoute(app, mockDatabase) {
             if (callerRole === "ADMIN") return true;
 
             // Strict Tenant / Owner verification
-            return item.email.toLowerCase() === callerEmail;
+            return typeof item.email === "string" && item.email.toLowerCase() === callerEmail;
         });
 
         // DEFENSIVE STEP 2: Return generic 404 / 403 on authorization failure

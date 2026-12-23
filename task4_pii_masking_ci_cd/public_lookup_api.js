@@ -12,10 +12,18 @@ function setupPublicLookupRoute(app, mockDatabase) {
      * @access Public (Safe for unauthenticated verification, e.g. QR code scanning)
      */
     app.get("/api/v1/public/verify/:credentialId", applySecurityHeaders, (req, res) => {
-        const { credentialId } = req.params;
+        const credentialId = typeof req.params.credentialId === "string" ? req.params.credentialId.trim() : "";
+
+        if (!credentialId) {
+            return res.status(400).json({
+                success: false,
+                verificationStatus: "INVALID_ID",
+                message: "Credential ID is required."
+            });
+        }
 
         const record = mockDatabase.find(
-            (item) => item.applicationId.toUpperCase() === credentialId.toUpperCase()
+            (item) => item && typeof item.applicationId === "string" && item.applicationId.toUpperCase() === credentialId.toUpperCase()
         );
 
         if (!record) {
