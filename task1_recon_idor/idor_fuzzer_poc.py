@@ -8,8 +8,9 @@ Author: Jeeviraj V (AppSec & API Pentesting)
 import json
 import sys
 import time
-import urllib.request
 import urllib.error
+import urllib.parse
+import urllib.request
 
 TARGET_BASE = "http://localhost:5000"
 ENDPOINT_TEMPLATE = "/api/v1/applications/{app_id}"
@@ -27,7 +28,7 @@ SAMPLE_IDS = [
 
 def test_idor_vulnerability(base_url: str):
     print("=" * 72)
-    print("   DATHEON APPSEC LAB: UNETHICAL IDOR / BOLA FUZZING AUDIT")
+    print("   DATHEON APPSEC LAB: UNAUTHORIZED IDOR / BOLA FUZZING AUDIT")
     print("=" * 72)
     print(f"Target: {base_url}")
     print("Testing unauthenticated access (Zero Cookies, Zero Bearer Tokens)...\n")
@@ -35,7 +36,8 @@ def test_idor_vulnerability(base_url: str):
     leaked_count = 0
 
     for candidate_id in SAMPLE_IDS:
-        target_url = f"{base_url}{ENDPOINT_TEMPLATE.format(app_id=candidate_id)}"
+        encoded_id = urllib.parse.quote(candidate_id, safe="")
+        target_url = f"{base_url.rstrip('/')}{ENDPOINT_TEMPLATE.format(app_id=encoded_id)}"
         req = urllib.request.Request(
             target_url,
             headers={
@@ -44,8 +46,8 @@ def test_idor_vulnerability(base_url: str):
             }
         )
 
+        start = time.time()
         try:
-            start = time.time()
             with urllib.request.urlopen(req, timeout=3) as resp:
                 elapsed_ms = round((time.time() - start) * 1000, 1)
                 status = resp.status
